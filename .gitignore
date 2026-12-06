@@ -1,0 +1,8 @@
+# QRT data: not to be published
+*.csv
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+cache/
+catboost_info/
