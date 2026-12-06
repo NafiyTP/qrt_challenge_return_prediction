@@ -5,10 +5,21 @@ My solution to the [QRT Stock Return Prediction challenge](https://challengedata
 | | Accuracy (public leaderboard) |
 |---|---|
 | QRT benchmark (random forest) | 51.31 % |
-| **This solution** | **52.20 %** |
+| **This solution** | **52.30 %** |
 
 - Short summary of the approach and results: [`qrt_summary.pdf`](qrt_summary.pdf) (12 slides)
 - Full, runnable solution with explanations: [`solution.ipynb`](solution.ipynb)
+
+**Contents:**
+[1. What are we asked to predict?](#1-what-are-we-asked-to-predict-precisely) ·
+[2. Validation](#2-validation-how-i-decided-what-works) ·
+[3. The signal](#3-understanding-the-signal-first) ·
+[4. Augmentation](#4-less-noise-shifted-window-augmentation) ·
+[5. Stock profile](#5-new-information-a-long-run-profile-of-each-stock) ·
+[6. Daily context](#6-new-information-the-market-of-the-day) ·
+[7. Final model](#7-the-final-model) ·
+[8. Results](#8-results) ·
+[9. Reproduce](#9-how-to-reproduce)
 
 ---
 
@@ -56,7 +67,13 @@ The leaderboard was only used to check, never to choose: the public score uses p
 Before adding features, I looked at how the target depends on the inputs (figures in [`figures/`](figures)).
 
 - **Short-term reversal.** Stocks that did well yesterday tend to do worse today, and the reverse. This is a classic effect (Jegadeesh, 1990; Lehmann, 1990).
+
+  <img src="figures/J1_deciles_RET_1.png" width="520">
+
 - **Volume changes the reversal.** A move on low volume tends to revert; a move on high volume tends to hold, because it more likely carries information (Llorente, Michaely, Saar and Wang, 2002).
+
+  <img src="figures/J2_RET1_x_VOLUME1.png" width="520">
+
 - **Group part vs own part.** A stock's return is partly its sector's move and partly its own. Splitting the two helps the model see which part reverts.
 
 ## 4. Less noise: shifted-window augmentation
@@ -77,9 +94,17 @@ One row sees 20 days, but a stock appears in about 108 rows, so its behaviour ca
 
 **Limitation.** The profile uses the whole period, including days after the predicted one. The challenge allows it, but in production this is look-ahead: the profile would be computed on past data only, and the gain would likely be smaller.
 
-## 6. The final model
+## 6. New information: the market of the day
 
-**18 features, each with a reason:**
+A tree sees one row at a time, so it cannot know what the whole market did that day. But the same `RET_1 = -2 %` means a big stock-specific move on a calm day, and almost nothing on a day when all stocks moved a lot. So for each date I add 3 features computed over all its stocks: the dispersion (std) of `RET_1`, the mean of `RET_1` and the mean of `VOLUME_1`. They are constant within a date, so they have no signal on their own: they only help through interactions with the stock's own returns.
+
+Unlike the stock profile, this uses only the previous day's data of the same date, so it has **no look-ahead** and would work as is in production.
+
+Gain: +0.14 point in CV, positive on all 5 splits, **+0.10 point public**. To be fully transparent: it passed selection (splits 0 to 2, $t = 2.08$), and on the 2 unseen splits the gain had the same size (+0.14 point) but $t = 1.62$, below my threshold of 2, with only 8 folds. I kept it because over all 20 folds $t = 2.71$ (14 won) and the public score moved in the same direction. It is the weakest decision of the project.
+
+## 7. The final model
+
+**21 features, each with a reason:**
 
 | Feature | Why it is there |
 |---|---|
@@ -90,8 +115,9 @@ One row sees 20 days, but a stock appears in about 108 rows, so its behaviour ca
 | Share of positive days (long run) | some stocks persistently beat the median |
 | Volatility (long run) | volatile stocks do worse (low-volatility anomaly, Ang et al., 2006) |
 | Mean volume, autocorrelation (long run) | liquidity and the stock's own reversal habit |
+| Dispersion, mean return and mean volume of all stocks, same day | tells the model what the market did that day |
 
-**Missing values:** raw returns and volumes set to 0; cumulative returns left missing (LightGBM handles them); stocks seen fewer than 10 times get no profile (0).
+**Missing values:** raw returns and volumes set to 0; cumulative returns left missing (LightGBM handles them); stocks seen fewer than 10 times get no profile (0); one train date has no `RET_1` at all, so its daily context is left missing.
 
 **Model:** LightGBM, averaged over 5 seeds.
 
@@ -109,15 +135,18 @@ I also tried random forests, other boosting libraries and hyperparameter search 
 
 | Block shuffled | Accuracy drop (pt) |
 |---|---|
-| Long-run profile | 1.24 |
-| Last 5 returns | 0.92 |
-| Sector and group means | 0.48 |
-| Last 5 volumes | 0.41 |
-| Cumulative returns | 0.21 |
+| Long-run profile | 1.26 |
+| Last 5 returns | 0.91 |
+| Daily market context | 0.68 |
+| Sector and group means | 0.62 |
+| Last 5 volumes | 0.39 |
+| Cumulative returns | 0.19 |
 
-Every block lowers accuracy on all 4 folds. These drops are larger than the gains in section 7: a shuffled block gives the model wrong information, which hurts more than not having the block at all.
+<img src="figures/permutation_importance.png" width="520">
 
-## 7. Results
+Every block lowers accuracy on all 4 folds. The daily context ranks third although it adds only 0.1 point: once the model relies on it, a shuffled block gives it another day's market. More generally, these drops are larger than the gains in section 8: a shuffled block gives the model wrong information, which hurts more than not having the block at all.
+
+## 8. Results
 
 | Version | CV | Public |
 |---|---|---|
@@ -125,22 +154,24 @@ Every block lowers accuracy on all 4 folds. These drops are larger than the gain
 | + industry-group mean, LightGBM | 51.62 % | 51.29 % |
 | + augmentation | 51.84 % | 51.65 % |
 | + cumulative returns, 5 seeds | 51.95 % | 51.70 % |
-| **+ long-run stock profile** | **52.42 %** | **52.20 %** |
+| + long-run stock profile | 52.42 % | 52.20 % |
+| **+ daily market context** | **52.55 %** | **52.30 %** |
 
 Large CV gains transferred to the leaderboard; small ones (0.1 point or less) were invisible. About 35 ideas were rejected, including one combination that gained +0.17 point in CV and lost 0.20 point on the leaderboard: each part had been slightly lucky on the same folds.
 
-## 8. How to reproduce
+## 9. How to reproduce
 
 1. Download `x_train.csv`, `y_train.csv` and `x_test.csv` from the [challenge page](https://challengedata.ens.fr/challenges/23) (free account needed) and put them next to the notebook. The data is not included in this repository.
-2. Install the packages: `pip install numpy pandas scipy scikit-learn lightgbm matplotlib`.
+2. Install the packages: `pip install -r requirements.txt`.
 3. Run `solution.ipynb` from top to bottom. It writes `submission_final.csv`.
-   - With `FULL_CV = False` (default), it runs the cross-validation on one split only, then trains the final model (about 47 minutes on a laptop).
+   - With `FULL_CV = False` (default), it runs the cross-validation on one split only, then trains the final model (about 43 minutes on a laptop).
    - With `FULL_CV = True`, it runs the cross-validation on all 5 splits (several hours).
 
 ## Repository
 
 ```
 README.md           this file
+requirements.txt    exact package versions
 qrt_summary.pdf     12-slide summary
 solution.ipynb      clean, runnable solution
 figures/            figures made by the notebook and used in the slides
