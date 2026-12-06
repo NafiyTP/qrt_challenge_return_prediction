@@ -66,11 +66,11 @@ The leaderboard was only used to check, never to choose: the public score uses p
 
 Before adding features, I looked at how the target depends on the inputs (figures in [`figures/`](figures)).
 
-- **Short-term reversal.** Stocks that did well yesterday tend to do worse today, and the reverse. This is a classic effect (Jegadeesh, 1990; Lehmann, 1990).
+- **Short-term reversal.** Stocks that did well yesterday tend to do worse today, and the reverse.
 
   <img src="figures/J1_deciles_RET_1.png" width="520">
 
-- **Volume changes the reversal.** A move on low volume tends to revert; a move on high volume tends to hold, because it more likely carries information (Llorente, Michaely, Saar and Wang, 2002).
+- **Volume changes the reversal.** A move on low volume tends to revert; a move on high volume tends to hold, because it more likely carries information.
 
   <img src="figures/J2_RET1_x_VOLUME1.png" width="520">
 
@@ -113,7 +113,7 @@ Gain: +0.14 point in CV, positive on all 5 splits, **+0.10 point public**. To be
 | Mean return of the sector and of the industry group, same day | split a move into group part and own part |
 | Cumulative returns over 5 and 10 days | reversal over several days (useful only with augmentation) |
 | Share of positive days (long run) | some stocks persistently beat the median |
-| Volatility (long run) | volatile stocks do worse (low-volatility anomaly, Ang et al., 2006) |
+| Volatility (long run) | volatile stocks do worse (low-volatility anomaly) |
 | Mean volume, autocorrelation (long run) | liquidity and the stock's own reversal habit |
 | Dispersion, mean return and mean volume of all stocks, same day | tells the model what the market did that day |
 
@@ -178,10 +178,3 @@ figures/            figures made by the notebook and used in the slides
 ```
 
 My full exploration log (every experiment, including the failed ones) is available on request.
-
-## References
-
-- Jegadeesh, N. (1990). Evidence of predictable behavior of security returns. *Journal of Finance*.
-- Lehmann, B. (1990). Fads, martingales, and market efficiency. *Quarterly Journal of Economics*.
-- Llorente, G., Michaely, R., Saar, G., Wang, J. (2002). Dynamic volume-return relation of individual stocks. *Review of Financial Studies*.
-- Ang, A., Hodrick, R., Xing, Y., Zhang, X. (2006). The cross-section of volatility and expected returns. *Journal of Finance*.
